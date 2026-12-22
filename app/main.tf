@@ -33,6 +33,10 @@ resource "auth0_resource_server_scopes" "api" {
     name        = "write:orders"
     description = "Create and update orders"
   }
+  scopes {
+    name        = "delete:orders"
+    description = "Delete orders"
+  }
 }
 
 resource "auth0_role" "reader" {
@@ -60,6 +64,24 @@ resource "auth0_role_permissions" "writer" {
 
   dynamic "permissions" {
     for_each = ["read:orders", "write:orders"]
+    content {
+      name                       = permissions.value
+      resource_server_identifier = auth0_resource_server.api.identifier
+    }
+  }
+  depends_on = [auth0_resource_server_scopes.api]
+}
+
+resource "auth0_role" "manager" {
+  name        = "${var.app_name}-manager"
+  description = "Full access to orders"
+}
+
+resource "auth0_role_permissions" "manager" {
+  role_id = auth0_role.manager.id
+
+  dynamic "permissions" {
+    for_each = ["read:orders", "write:orders", "delete:orders"]
     content {
       name                       = permissions.value
       resource_server_identifier = auth0_resource_server.api.identifier
