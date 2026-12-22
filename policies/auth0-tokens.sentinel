@@ -1,0 +1,42 @@
+import "tfplan/v2" as tfplan
+
+changed = func(type) {
+  return filter tfplan.resource_changes as _, rc {
+    rc.type is type and rc.mode is "managed" and
+    (rc.change.actions contains "create" or rc.change.actions contains "update")
+  }
+}
+
+violations = []
+
+for changed("auth0_client") as addr, c {
+  if c.change.after.grant_types contains "password" {
+    append(violations, addr + " uses the password grant")
+  }
+  jwt = c.change.after.jwt_configuration else []
+  if length(jwt) is 0 {
+    append(violations, addr + " has no jwt_configuration")
+  }
+  for jwt as j {
+    if j.alg is not "RS256" {
+      append(violations, addr + " signs tokens with " + j.alg)
+    }
+    if j.lifetime_in_seconds > 3600 {
+      append(violations, addr + " id token lifetime " + string(j.lifetime_in_seconds) + "s is over 3600s")
+    }
+  }
+}
+
+for changed("auth0_resource_server") as addr, a {
+  if a.change.after.signing_alg is not "RS256" or a.change.after.token_lifetime > 86400 {
+    append(violations, addr + " must use RS256 and tokens up to 86400s")
+  }
+}
+
+for violations as v {
+  print("VIOLATION", v)
+}
+
+main = rule {
+  length(violations) is 0
+}

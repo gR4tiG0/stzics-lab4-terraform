@@ -1,0 +1,18 @@
+import "tfplan/v2" as tfplan
+
+named = filter tfplan.resource_changes as _, rc {
+  rc.type in ["auth0_client", "auth0_resource_server", "auth0_role"] and
+  rc.mode is "managed" and rc.change.actions contains "create"
+}
+
+bad = filter named as _, r {
+  r.change.after.name not matches "^lab4-"
+}
+
+for bad as addr, r {
+  print("name without lab4- prefix", addr, r.change.after.name)
+}
+
+main = rule {
+  length(bad) is 0
+}
